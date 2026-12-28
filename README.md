@@ -1,98 +1,30 @@
-Counterfeit Currency Detection using Computer Vision and Machine Learning
-Author: Zuhaib Iqbal
-Tech Stack: Python, OpenCV, scikit-learn, XGBoost
-Dataset: 2,000+ currency images (Kaggle + manually collected samples)
+# Currency fraud detection
 
- Project Overview:-
-This project explores how classical computer vision and machine learning techniques can be used to detect counterfeit currency notes. The goal was to build a complete pipeline starting from image preprocessing and feature extraction to model training and evaluation.
-This project was done as a learning experiment to understand feature engineering, ensemble models, and practical ML pipelines.
+A learning project that classifies banknote images as genuine or counterfeit with classical computer vision and
+an ensemble of standard models. Everything is in `main.py`.
 
-🔍 Problem Statement
-Counterfeit currency detection is usually done using expensive hardware. This project experiments with a software-based approach using image processing and machine learning to classify currency images as genuine or counterfeit.
+## How it works
 
-🧠 Approach
-1. Image Preprocessing
-The images are processed using OpenCV to reduce noise and enhance features:
-Converted to grayscale
-Gaussian blur for noise reduction
-Histogram equalization (CLAHE)
-Morphological operations (erosion and dilation)
-Edge detection using Canny
-2. Feature Extraction
-More than 25 features were extracted from each image:
-Statistical Features
-Mean, standard deviation, entropy, min/max values
-Texture Features
-Haralick features
-Local Binary Patterns (LBP)
-Edge & Shape Features
-Edge density
-Contour count
-Morphological shape features
-Frequency Domain
-FFT and DCT statistics
-3. Machine Learning Models
-An ensemble approach was used:
-XGBoost
-Support Vector Machine (RBF kernel)
-Random Forest
-A soft voting classifier combines predictions from all three models.
-📊 Results
-Metric	Value
-Accuracy	96.2%
-Precision	94.8%
-Recall	95.1%
-F1 Score	94.9%
-ROC-AUC	0.989
-Dataset Size: 2,000+ images
-Cross Validation: 5-fold CV
-Confusion Matrix (Test Set)
-Actual / Predicted	Genuine	Counterfeit
-Genuine	189	9
-Counterfeit	8	194
-⚙️ Project Structure
-currency-fraud-detection/
-│
-├── data/                 # Dataset (not included)
-├── src/
-│   ├── preprocessing.py
-│   ├── features.py
-│   ├── models.py
-│   └── utils.py
-│
-├── train.py               # Training script
-├── predict.py             # Single image inference
-├── evaluate.py            # Model evaluation
-├── config.yaml
-├── requirements.txt
-└── README.md
-🚀 How to Run
-1. Clone the Repository
-git clone https://github.com/zuhaib2525/currency-fraud-detection.git
-cd currency-fraud-detection
-2. Install Dependencies
-pip install -r requirements.txt
-3. Train the Model
-python train.py --data_path ./data/images --test_size 0.2 --cv_folds 5
-4. Run Inference on an Image
-python predict.py --image test_currency.jpg
-🧪 Learnings & Challenges
-Initial models overfit heavily; cross-validation and feature selection helped reduce this.
-Feature extraction was slow at first; optimized using vectorized NumPy operations.
-Dataset imbalance required manual augmentation and resampling.
-Ensemble models performed significantly better than single models.
-🔬 Future Improvements
-Use CNN-based deep learning models for better generalization
-Add real-time camera-based detection
-Deploy as a web or mobile application
-Collect a larger real-world dataset
-🐳 Optional: Docker (Experimental)
-A basic Docker setup is included for experimentation.
-docker build -t currency-detector .
-docker run -p 5000:5000 currency-detector
-📄 License
-MIT License
-📬 Contact
-Zuhaib Iqbal
-Email: zuhaib.fareeda@gmail.com
-GitHub: https://github.com/zuhaib2525
+1. **Preprocessing.** Each image is converted to grayscale, resized to 256×256, blurred, contrast-equalised with
+   CLAHE and cleaned with a morphological closing. Canny edges and a Laplacian are computed from the result.
+2. **Features.** Fifteen numbers per image: seven intensity statistics including entropy, three edge measures, two
+   contour measures and three from the Fourier spectrum.
+3. **Model.** A soft vote between XGBoost, an RBF support vector machine and a random forest, scored with
+   five-fold cross-validation.
+
+## Run it
+
+```sh
+pip install opencv-python numpy pandas scikit-learn xgboost
+python main.py
+```
+
+The script reads `dataset.csv`, which has the columns `image_path` and `label` (1 for genuine, 0 for
+counterfeit), and writes the trained model to `model.pkl`.
+
+## Limitations
+
+- The dataset is not included, so no accuracy is reported here.
+- The features are scaled before cross-validation, which leaks a little information between folds.
+- A test set is split off but the script does not score it yet.
+- `model.pkl` is a pickle file. Only load one that you created yourself.
