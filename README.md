@@ -15,16 +15,18 @@ an ensemble of standard models. Everything is in `main.py`.
 ## Run it
 
 ```sh
-pip install opencv-python numpy pandas scikit-learn xgboost
+pip install -r requirements.txt
 python main.py
 ```
 
 The script reads `dataset.csv`, which has the columns `image_path` and `label` (1 for genuine, 0 for
-counterfeit), and writes the trained model to `model.pkl`.
+counterfeit). It holds back 20% of the images, reports precision, recall and a confusion matrix on them, and
+writes the trained model to `model.pkl`.
+
+Run the tests with `pip install pytest && pytest`. They use generated images, so they check the code and say
+nothing about real banknotes.
 
 ## Limitations
 
 - The dataset is not included, so no accuracy is reported here.
-- The features are scaled before cross-validation, which leaks a little information between folds.
-- A test set is split off but the script does not score it yet.
 - `model.pkl` is a pickle file. Only load one that you created yourself.

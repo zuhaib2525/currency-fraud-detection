@@ -4,17 +4,19 @@ Author: Zuhaib Iqbal
 Description: End-to-end pipeline for feature extraction and ensemble ML classification
 """
 
+import pickle
+
 import cv2
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import VotingClassifier, RandomForestClassifier
+from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from xgboost import XGBClassifier
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
-import pickle
-import warnings
-warnings.filterwarnings("ignore")
 
 
 # -------------------- PREPROCESSING -------------------- #
@@ -37,7 +39,8 @@ class ImagePreprocessor:
 
         edges = cv2.Canny(img_morph, 100, 200)
         laplacian = cv2.Laplacian(img_morph, cv2.CV_64F)
-        laplacian = np.uint8(np.abs(laplacian))
+        # Fine texture can exceed 255, which a plain cast to uint8 would wrap to a small number.
+        laplacian = cv2.convertScaleAbs(laplacian)
 
         return img_morph, edges, laplacian
 
@@ -85,12 +88,12 @@ class FeatureExtractor:
 # -------------------- MODEL -------------------- #
 class CurrencyDetector:
     def __init__(self):
-        self.scaler = StandardScaler()
-        self.model = self._build_model()
+        # The scaler is part of the model, so cross-validation refits it on each training fold.
+        self.model = make_pipeline(StandardScaler(), self._build_model())
 
     def _build_model(self):
         xgb = XGBClassifier(n_estimators=100, max_depth=6, learning_rate=0.1, random_state=42)
-        svm = SVC(kernel="rbf", C=1.0, gamma="scale", probability=True)
+        svm = CalibratedClassifierCV(SVC(kernel="rbf", C=1.0, gamma="scale"), ensemble=False)
         rf = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42)
 
         return VotingClassifier(
@@ -99,24 +102,29 @@ class CurrencyDetector:
         )
 
     def train(self, X, y):
-        X_scaled = self.scaler.fit_transform(X)
-
         kfold = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-        scores = cross_val_score(self.model, X_scaled, y, cv=kfold, scoring="accuracy")
+        scores = cross_val_score(self.model, X, y, cv=kfold, scoring="accuracy")
         print(f"CV Accuracy: {scores.mean():.4f} ± {scores.std():.4f}")
 
-        self.model.fit(X_scaled, y)
+        self.model.fit(X, y)
 
     def predict(self, feature_vector):
-        feature_vector = self.scaler.transform(feature_vector.reshape(1, -1))
+        feature_vector = feature_vector.reshape(1, -1)
         pred = self.model.predict(feature_vector)[0]
         prob = self.model.predict_proba(feature_vector)[0].max()
 
         return pred, prob
 
+    def evaluate(self, X, y):
+        predicted = self.model.predict(X)
+        print(classification_report(y, predicted, labels=[0, 1], digits=3, zero_division=0,
+                                    target_names=["counterfeit", "genuine"]))
+        print("Confusion matrix (rows: actual, columns: predicted; counterfeit first)")
+        print(confusion_matrix(y, predicted, labels=[0, 1]))
+
     def save(self, path="model.pkl"):
         with open(path, "wb") as f:
-            pickle.dump((self.model, self.scaler), f)
+            pickle.dump(self.model, f)
 
 
 # -------------------- DATA LOADING -------------------- #
@@ -146,10 +154,13 @@ if __name__ == "__main__":
     X = np.array(feature_list)
     y = np.array(labels)
 
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
     print("Training model...")
     detector.train(X_train, y_train)
+
+    print(f"Held-out test set ({len(y_test)} images)")
+    detector.evaluate(X_test, y_test)
 
     detector.save()
     print("Model saved as model.pkl")
