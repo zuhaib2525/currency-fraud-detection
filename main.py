@@ -37,7 +37,8 @@ class ImagePreprocessor:
 
         edges = cv2.Canny(img_morph, 100, 200)
         laplacian = cv2.Laplacian(img_morph, cv2.CV_64F)
-        laplacian = np.uint8(np.abs(laplacian))
+        # Fine texture can exceed 255, which a plain cast to uint8 would wrap to a small number.
+        laplacian = cv2.convertScaleAbs(laplacian)
 
         return img_morph, edges, laplacian
 
